@@ -12,6 +12,7 @@
 #include "data_types.h"
 #include "dsp_pipeline.h"
 #include "mpu6050.h"
+#include "oled_display.h"
 #include "web_server.h"
 #include "wifi_manager.h"
 
@@ -21,6 +22,7 @@ DSPPipeline g_dsp;
 AIInferenceEngine g_ai;
 WifiManager g_wifi;
 BridgeWebServer g_webServer;
+OledDisplay g_oled;
 
 TaskHandle_t g_dspTaskHandle = nullptr;
 QueueHandle_t g_featureQueue = nullptr;
@@ -96,6 +98,9 @@ void aiWebTask(void* pvParameters) {
     g_webServer.begin();
     g_ai.begin();
 
+    String readyIp = String(g_wifi.isAPMode() ? "AP:" : "IP:") + g_wifi.getIPAddress();
+    g_oled.showBootStatus("System Ready!", readyIp.c_str());
+
     FeaturePacket packet{};
     HealthReport report{};
 
@@ -105,6 +110,7 @@ void aiWebTask(void* pvParameters) {
         if (xQueueReceive(g_featureQueue, &packet, pdMS_TO_TICKS(10)) == pdPASS) {
             g_ai.evaluate(packet, report);
             g_webServer.broadcastReport(report);
+            g_oled.updateReport(report, g_wifi.getIPAddress(), g_wifi.isAPMode());
 
             Serial.printf("[AI] State=%u | HI=%.1f%% | Score=%.5f (raw=%.5f) | RMS=%.4fg | Peak=%.2fHz | Lat=%luus\n",
                           static_cast<unsigned>(report.state),
@@ -133,16 +139,29 @@ void setup() {
     Serial.println("\n=== Bridge SHM ESP32-S3: EDGE AI + WEB DASHBOARD ===");
 #endif
 
+#if !DATA_LOGGER_MODE
+    // 0. Khoi tao man hinh OLED tren bus Wire1 (khong treo neu chua cam man hinh)
+    g_oled.begin();
+    g_oled.showBootStatus("Init MPU6050...", "I2C0 SDA=8 SCL=9");
+#endif
+
     // 1. Khoi tao va hieu chuan tinh MPU6050
     while (!g_mpu.begin(I2C_SDA_PIN, I2C_SCL_PIN, I2C_CLOCK_HZ, MPU6050_ADDR)) {
         Serial.println("[System] Thu ket noi lai MPU6050 sau 2 giay...");
+#if !DATA_LOGGER_MODE
+        g_oled.showBootStatus("MPU6050 ERROR!", "Retry in 2s...");
+#endif
         delay(2000);
     }
 
     Serial.println("[System] Giu yen mo hinh cau 2 giay de hieu chuan offset tinh...");
+#if !DATA_LOGGER_MODE
+    g_oled.showBootStatus("MPU6050 OK", "Calibrating 2s...");
+#endif
     g_mpu.calibrateStaticOffset(200);
 
 #if !DATA_LOGGER_MODE
+    g_oled.showBootStatus("Starting WiFi...", "Loading AI...");
     g_dsp.begin(RMS_NOISE_THRESHOLD);
     g_featureQueue = xQueueCreate(FEATURE_QUEUE_LEN, sizeof(FeaturePacket));
 

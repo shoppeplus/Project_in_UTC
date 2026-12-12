@@ -11,12 +11,24 @@
 #endif
 
 // =====================================================================
-// Cau hinh phan cung ESP32-S3 <-> MPU6050
+// Cau hinh phan cung ESP32-S3 <-> MPU6050 (Bus I2C0 - Wire)
 // =====================================================================
 #define I2C_SDA_PIN 8
 #define I2C_SCL_PIN 9
 #define I2C_CLOCK_HZ 400000UL
 #define MPU6050_ADDR 0x68
+
+// =====================================================================
+// Cau hinh man hinh OLED 0.96" SSD1306 (Bus I2C1 rieng - Wire1)
+// Tach rieng bus I2C de khong anh huong lay mau MPU6050 100 Hz tren Core 1
+// =====================================================================
+#define OLED_ENABLED 1
+#define OLED_I2C_SDA_PIN 10
+#define OLED_I2C_SCL_PIN 11
+#define OLED_I2C_CLOCK_HZ 400000UL
+#define OLED_I2C_ADDR 0x3C
+#define OLED_SCREEN_WIDTH 128
+#define OLED_SCREEN_HEIGHT 64
 
 // Dat = 1 neu noi chan INT cua MPU6050 vao GPIO ben duoi (khuyen dung).
 // Dat = 0 de dung Hardware Timer 100Hz cua ESP32-S3 lam fallback.
